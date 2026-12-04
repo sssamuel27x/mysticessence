@@ -35,7 +35,7 @@ import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-ch
 import { connectStorageEmulator, getDownloadURL, getStorage, ref, uploadBytes } from "firebase/storage";
 import { validateProductImageFiles } from "./product-gallery";
 import { normalizeHomeHeroImages, validateHomeHeroImageFiles, type HomeHeroImage } from "./home-hero";
-import { DEFAULT_SHIPPING_SETTINGS, applyBlackFridayShipping, isValidShippingSettings, normalizeShippingSettings, type ShippingSettings } from "../functions/shipping.mjs";
+import { DEFAULT_SHIPPING_SETTINGS, isValidShippingSettings, normalizeShippingSettings, type ShippingSettings } from "../functions/shipping.mjs";
 import { brandKey } from "./brand-catalogue";
 import { DEFAULT_DECANT_PRICING, isValidDecantPricing, normalizeDecantPricing, type DecantPricingRule } from "../functions/decant-pricing.mjs";
 import { normalizeBlockedDecantSizes } from "../functions/decant-availability.mjs";
@@ -325,7 +325,7 @@ export function watchShippingSettings(callback: (settings: ShippingSettings) => 
     return () => undefined;
   }
   return onSnapshot(doc(database, "settings", "shipping"), (snapshot) => {
-    const settings = applyBlackFridayShipping(snapshot.exists() ? normalizeShippingSettings(snapshot.data().zones) : DEFAULT_SHIPPING_SETTINGS);
+    const settings = snapshot.exists() ? normalizeShippingSettings(snapshot.data().zones) : DEFAULT_SHIPPING_SETTINGS;
     if (!isValidShippingSettings(settings)) {
       onError(new Error("Os portes guardados são inválidos."));
       return;

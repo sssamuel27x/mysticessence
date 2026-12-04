@@ -560,11 +560,6 @@ const COPY = {
         islands: "Madeira / Açores",
         spain: "Espanha",
       },
-      shippingZoneNotes: {
-        continental: "4,90 € ou grátis acima de 50 €",
-        islands: "12 € ou grátis acima de 100 €",
-        spain: "10 € ou grátis acima de 100 €",
-      },
       notes: "Notas da encomenda (opcional)",
       cardName: "Nome no cartão",
       cardNumber: "Número do cartão",
@@ -665,11 +660,6 @@ const COPY = {
         continental: "Mainland Portugal",
         islands: "Madeira / Azores",
         spain: "Spain",
-      },
-      shippingZoneNotes: {
-        continental: "€4.90 or free over €85",
-        islands: "€12 or free over €100",
-        spain: "€10 or free over €100",
       },
       notes: "Order notes (optional)",
       cardName: "Name on card",
@@ -1895,8 +1885,8 @@ function Header({
     onSearch(term);
   };
   const announcement = lang === "pt"
-    ? `BLACK FRIDAY · PORTES GRÁTIS A PARTIR DE ${price(settings.continental.freeFrom, lang)}`
-    : `BLACK FRIDAY · FREE SHIPPING FROM ${price(settings.continental.freeFrom, lang)}`;
+    ? `PORTES GRÁTIS A PARTIR DE ${price(settings.continental.freeFrom, lang)}`
+    : `FREE SHIPPING FROM ${price(settings.continental.freeFrom, lang)}`;
   return (
     <header className="header">
       <div className="announcement" aria-label={lang === "pt" ? "Informações da loja" : "Store information"}>

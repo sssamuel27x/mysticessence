@@ -101,7 +101,7 @@ exports.createLocalNewsletterAdminSession = onCall(callableOptions, async reques
 
 const currency = new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" });
 const shippingZones = {
-  continental: { label: "Portugal Continental", fee: 4.9, freeFrom: 50 },
+  continental: { label: "Portugal Continental", fee: 4.9, freeFrom: 65 },
   islands: { label: "Madeira / Açores", fee: 12, freeFrom: 100 },
   spain: { label: "Espanha", fee: 10, freeFrom: 100 },
 };
@@ -296,7 +296,7 @@ function couponPercentage(coupon) {
 }
 
 async function createOrderRecord(request, paymentMode) {
-  const { DEFAULT_SHIPPING_SETTINGS, STORE_PICKUP_CARRIER_ID, normalizeShippingSettings, applyBlackFridayShipping, getShippingCarrier, getShippingCost } = await import("./shipping.mjs");
+  const { DEFAULT_SHIPPING_SETTINGS, STORE_PICKUP_CARRIER_ID, normalizeShippingSettings, getShippingCarrier, getShippingCost } = await import("./shipping.mjs");
   const { loyaltyDiscountForSubtotal, loyaltyPointsForAmount, loyaltyRewardById, normalizeLoyaltyPoints } = await import("./loyalty.mjs");
   const { GIFT_CARD_PRODUCT_ID, giftCardAmountForTotal, giftCardValueForVolume, normalizeGiftCardBalance } = await import("./gift-cards.mjs");
   const input = request.data || {};
@@ -362,7 +362,7 @@ async function createOrderRecord(request, paymentMode) {
       catch { throw new HttpsError("failed-precondition", "O stock geral dos decants está inválido. Contacte a loja."); }
     }
     const shippingSnapshot = await transaction.get(db.collection("settings").doc("shipping"));
-    const shippingSettings = applyBlackFridayShipping(shippingSnapshot.exists ? normalizeShippingSettings(shippingSnapshot.data().zones) : DEFAULT_SHIPPING_SETTINGS);
+    const shippingSettings = shippingSnapshot.exists ? normalizeShippingSettings(shippingSnapshot.data().zones) : DEFAULT_SHIPPING_SETTINGS;
     if (!shippingSettings) {
       throw new HttpsError("failed-precondition", "Os portes estão indisponíveis. Contacte a loja.");
     }
