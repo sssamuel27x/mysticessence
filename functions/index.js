@@ -37,8 +37,7 @@ const ownerEmail = defineSecret("OWNER_EMAIL");
 const publicSiteUrl = defineString("PUBLIC_SITE_URL", { default: "https://mysticessence.pt" });
 const adminAccountUid = "bFGr8AtlSGQTDZ9Nel9BVXB0csC2";
 
-// Newsletter offer paused during Black Friday; retain the settings for later.
-const newsletterWelcomeOffer = Object.freeze({ code: "MYSTICNEWS10", discount: 10, enabled: false });
+const newsletterWelcomeOffer = Object.freeze({ code: "MYSTICNEWS5", discount: 5 });
 const newsletterTokenHash = token => createHash("sha256").update(text(token, 200)).digest("hex");
 const newsletterBaseUrl = () => process.env.FUNCTIONS_EMULATOR === "true"
   ? "http://localhost:3000"
@@ -50,7 +49,6 @@ function newsletterEmailHtml(title, paragraphs, extra = "") {
 }
 
 async function ensureNewsletterCoupon() {
-  if (!newsletterWelcomeOffer.enabled) return;
   const reference = db.collection("coupons").doc(newsletterWelcomeOffer.code);
   await db.runTransaction(async transaction => {
     const snapshot = await transaction.get(reference);
@@ -284,7 +282,7 @@ function liveDiscount(product) {
 }
 
 function couponPercentage(coupon) {
-  if (!newsletterWelcomeOffer.enabled && (coupon?.code === newsletterWelcomeOffer.code || coupon?.source === "newsletter-welcome")) {
+  if (coupon?.code === "MYSTICNEWS10" || (coupon?.source === "newsletter-welcome" && coupon.code !== newsletterWelcomeOffer.code)) {
     throw new HttpsError("failed-precondition", "Este código promocional não está ativo.");
   }
   if (coupon?.active === false) throw new HttpsError("failed-precondition", "Este código promocional não está ativo.");
@@ -393,6 +391,12 @@ async function createOrderRecord(request, paymentMode) {
     if (couponCode) {
       if (!couponSnapshot?.exists) throw new HttpsError("invalid-argument", "O código promocional é inválido ou já não existe.");
       couponDiscount = couponPercentage(couponSnapshot.data());
+      if (couponCode === newsletterWelcomeOffer.code) {
+        const email = text(customer.email, 180).toLowerCase();
+        const subscriptionId = createHash("sha256").update(email).digest("hex");
+        const subscription = await transaction.get(db.collection("newsletterSubscriptions").doc(subscriptionId));
+        if (subscription.data()?.status !== "active") throw new HttpsError("failed-precondition", "Use o email com que confirmou a inscrição na newsletter.");
+      }
     }
 
     const requestedByVariant = new Map();
@@ -1663,8 +1667,8 @@ exports.confirmNewsletterSubscription = onCall(callableOptions, async request =>
   const unsubscribeToken = randomBytes(32).toString("base64url");
   const unsubscribeHash = newsletterTokenHash(unsubscribeToken);
   const unsubscribeUrl = `${newsletterBaseUrl()}/?newsletterUnsubscribe=${encodeURIComponent(unsubscribeToken)}`;
-  const welcome = newsletterEmailHtml("Bem-vinda à newsletter Mystic Essence", ["A sua inscrição está confirmada.", "Obrigado por acompanhar a Mystic Essence. Enviaremos novidades e campanhas da loja por email."], `<p style="margin-top:28px;font-size:12px;color:#aaa"><a href="${html(unsubscribeUrl)}" style="color:#d6ab4b">Cancelar subscrição</a></p>`);
-  await queueEmail(subscription.email, "Inscrição confirmada · Mystic Essence", welcome, `newsletter-welcome-${reference.id}`);
+  const welcome = newsletterEmailHtml("Bem-vinda à newsletter Mystic Essence", ["A sua inscrição está confirmada.", `Use o código ${newsletterWelcomeOffer.code} para receber ${newsletterWelcomeOffer.discount}% de desconto. No checkout, indique o email que usou para confirmar a inscrição.`], `<p style="margin-top:28px;font-size:12px;color:#aaa"><a href="${html(unsubscribeUrl)}" style="color:#d6ab4b">Cancelar subscrição</a></p>`);
+  await queueEmail(subscription.email, "Inscrição confirmada · Mystic Essence", welcome, `newsletter-welcome-${reference.id}-${tokenHash.slice(0, 16)}`);
   await reference.update({ status: "active", confirmedAt: subscription.confirmedAt || new Date().toISOString(), confirmationTokenHash: FieldValue.delete(), confirmationExpiresAt: FieldValue.delete(), unsubscribeTokenHashes: [unsubscribeHash], welcomeEmailQueuedAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
   return { status: "active", welcomeEmailQueued: true };
 });

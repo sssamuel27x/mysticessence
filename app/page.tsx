@@ -131,7 +131,7 @@ import {
 
 type Lang = "pt" | "en";
 type View = "home" | "listing" | "product" | "checkout" | "account" | "favorites" | "admin" | "legal";
-type ListingKind = "all" | "new" | "best" | "sale" | "decants" | "men" | "women" | "unisex" | "other";
+type ListingKind = "all" | "new" | "best" | "sale" | "decants" | "niche" | "men" | "women" | "unisex" | "other";
 type ScentProfile = "fresh" | "fruity" | "floral" | "sweet" | "woody";
 type PaymentMethod = "mbway" | "multibanco" | "payshop" | "card";
 type Session = { uid: string; name: string; email: string; role: "customer" | "admin"; emailVerified?: boolean; isInfluencer?: boolean; influencerCouponCode?: string | null; loyaltyPoints?: number; loyaltyLifetimePoints?: number; reviewProductIds?: string[] };
@@ -155,6 +155,7 @@ type Product = {
   audiences: ProductAudience[];
   tag: "new" | "stock" | "soldout";
   isNew?: boolean;
+  nicheDecants?: boolean;
   bestSeller?: boolean;
   name: Record<Lang, string>;
   family: Record<Lang, string>;
@@ -265,6 +266,7 @@ const LISTING_PATHS: Record<ListingKind, string> = {
   best: "/best-sellers",
   sale: "/promocoes",
   decants: "/decants",
+  niche: "/nicho-decants",
 };
 
 function routeFromPath(pathname: string, search = ""): AppRoute {
@@ -1024,6 +1026,7 @@ const shopMenu = {
     { kind: "men" as const, label: { pt: "Perfumes Masculinos", en: "Men's fragrances" } },
     { kind: "women" as const, label: { pt: "Perfumes Femininos", en: "Women's fragrances" } },
     { kind: "unisex" as const, label: { pt: "Perfumes Unissexo", en: "Unisex fragrances" } },
+    { kind: "niche" as const, label: { pt: "Nicho (Decants)", en: "Niche (Decants)" } },
     { kind: "other" as const, label: { pt: "Outros produtos", en: "Other products" } },
   ],
   discover: ["Novidades", "Best sellers", "Decants 5 ml"],
@@ -1077,6 +1080,7 @@ function toggleProductCategory(product: Pick<Product, "category" | "audiences">,
 }
 
 function productSet(products: Product[], kind: ListingKind) {
+  if (kind === "niche") return products.filter((product) => product.isDecant && product.nicheDecants);
   if (kind === "decants") return products.filter((product) => product.isDecant);
   const fullSizes = products.filter((product) => !product.isDecant);
   if (kind === "other") return fullSizes.filter((product) => product.category === "Outros produtos");
@@ -1094,7 +1098,8 @@ function isNewProduct(product: Product) {
 function filterAdminCatalogue(products: Product[], query: string, category: ListingKind, highlight: "all" | "best" | "sale") {
   const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const words = normalize(query).trim().split(/\s+/).filter(Boolean);
-  return productSet(productSet(products, category), highlight).filter((product) => {
+  const selection = category === "niche" ? products.filter((product) => product.nicheDecants) : productSet(products, category);
+  return productSet(selection, highlight).filter((product) => {
     const text = normalize([product.name.pt, product.name.en, product.brand, product.id].join(" "));
     return words.every((word) => text.includes(word));
   });
@@ -1319,8 +1324,8 @@ function Storefront() {
       const confirmationToken = url.searchParams.get("newsletterConfirm");
       const unsubscribeToken = url.searchParams.get("newsletterUnsubscribe");
       if (confirmationToken) {
-        void confirmNewsletterSubscription(confirmationToken).then(result => setNewsletterPopupResult(
-          "Inscrição confirmada. O email de agradecimento foi entregue ao serviço de envio da loja."
+        void confirmNewsletterSubscription(confirmationToken).then(() => setNewsletterPopupResult(
+          "Inscrição confirmada. Usa o código MYSTICNEWS5 com o email da inscrição para receberes 5% de desconto."
         )).catch(() => setNewsletterPopupResult("A ligação expirou ou já foi utilizada. Faça uma nova inscrição para receber outro email de confirmação." )).finally(() => { url.searchParams.delete("newsletterConfirm"); window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`); setNewsletterPopupOpen(true); });
         return;
       }
@@ -2034,6 +2039,7 @@ function Header({
               <button onClick={() => onListing("men")}><span>{lang === "pt" ? "Perfumes masculinos" : "Men's fragrances"}</span><ChevronRight size={17} /></button>
               <button onClick={() => onListing("women")}><span>{lang === "pt" ? "Perfumes femininos" : "Women's fragrances"}</span><ChevronRight size={17} /></button>
               <button onClick={() => onListing("unisex")}><span>{lang === "pt" ? "Perfumes unissexo" : "Unisex fragrances"}</span><ChevronRight size={17} /></button>
+              <button onClick={() => onListing("niche")}><span>{lang === "pt" ? "Nicho (Decants)" : "Niche (Decants)"}</span><ChevronRight size={17} /></button>
               <button onClick={() => onListing("other")}><span>{lang === "pt" ? "Outros produtos" : "Other products"}</span><ChevronRight size={17} /></button>
               <details className="mobile-brands-dropdown">
                 <summary><span>{t.nav.brands}</span><ChevronRight size={17} /></summary>
@@ -2591,6 +2597,7 @@ function ListingPage({
     men: { pt: "Perfumes masculinos", en: "Men's fragrances" },
     women: { pt: "Perfumes femininos", en: "Women's fragrances" },
     unisex: { pt: "Perfumes unissexo", en: "Unisex fragrances" },
+    niche: { pt: "Nicho (Decants)", en: "Niche (Decants)" },
     other: { pt: "Outros produtos", en: "Other products" },
   };
   const title = searchTerm
@@ -2724,6 +2731,7 @@ function ListingPage({
             onFavorite={onFavorite}
             favoriteFolders={favoriteFolders}
           />}
+          {kind === "niche" && orderedProducts.length === 0 && <p className="listing-empty">{lang === "pt" ? "Sem decants de nicho para mostrar." : "No niche decants to display."}</p>}
           {searchTerm && orderedProducts.length === 0 && <div className="listing-empty">
             <Search size={24} />
             <strong>{lang === "pt" ? "Nenhum produto encontrado" : "No products found"}</strong>
@@ -3730,7 +3738,7 @@ function AdminPage({
   onShop: () => void;
   onLogout: () => Promise<void>;
 }) {
-  const emptyDraft = () => ({ name: "", brand: "", descriptionPt: "", descriptionEn: "", price: "", volume: "100ml", category: "Unissexo" as Product["category"], audiences: ["unisex"] as ProductAudience[], scentProfile: "fresh" as ScentProfile, tag: "stock" as Product["tag"], isNew: false, bestSeller: false, promotion: false, discount: "", endsAt: toDateTimeInput() });
+  const emptyDraft = () => ({ name: "", brand: "", descriptionPt: "", descriptionEn: "", price: "", volume: "100ml", category: "Unissexo" as Product["category"], audiences: ["unisex"] as ProductAudience[], scentProfile: "fresh" as ScentProfile, tag: "stock" as Product["tag"], isNew: false, bestSeller: false, nicheDecants: false, promotion: false, discount: "", endsAt: toDateTimeInput() });
   const defaultDraftVariants = (): DraftVariant[] => [
     { id: crypto.randomUUID(), volume: "100ml", price: "", isDecant: false, stock: "", soldout: false },
     ...decantVariants("custom", 0).map((variant) => ({ id: crypto.randomUUID(), volume: variant.volume, price: String(variant.price), isDecant: true, stock: "", soldout: false })),
@@ -4022,7 +4030,7 @@ function AdminPage({
     const endsAt = productPromotionEnd(product);
     setEditingId(product.id);
     const individualPromotion = individualPromotionDetails(product);
-    setDraft({ name: product.name[lang], brand: product.brand, descriptionPt: product.desc?.pt ?? "", descriptionEn: product.desc?.en ?? "", price: String(product.price), volume: product.volume, category: product.category, audiences: getProductAudiences(product), scentProfile: product.scentProfile, tag: product.tag === "new" ? "stock" : product.tag, isNew: product.isNew ?? product.tag === "new", bestSeller: Boolean(product.bestSeller), promotion: Boolean(individualPromotion), discount: individualPromotion ? String(individualPromotion.discount) : "", endsAt: toDateTimeInput(individualPromotion?.endsAt || endsAt) });
+    setDraft({ name: product.name[lang], brand: product.brand, descriptionPt: product.desc?.pt ?? "", descriptionEn: product.desc?.en ?? "", price: String(product.price), volume: product.volume, category: product.category, audiences: getProductAudiences(product), scentProfile: product.scentProfile, tag: product.tag === "new" ? "stock" : product.tag, isNew: product.isNew ?? product.tag === "new", bestSeller: Boolean(product.bestSeller), nicheDecants: Boolean(product.nicheDecants), promotion: Boolean(individualPromotion), discount: individualPromotion ? String(individualPromotion.discount) : "", endsAt: toDateTimeInput(individualPromotion?.endsAt || endsAt) });
     const editableVariants = product.variants.length ? product.variants : [{ volume: product.volume, price: product.price, soldout: product.tag === "soldout" }];
     setDraftVariants(editableVariants.map((variant) => ({ id: crypto.randomUUID(), volume: variant.volume, price: String(variant.price), isDecant: Boolean(variant.isDecant), stock: typeof variant.stock === "number" ? String(variant.stock) : "", soldout: Boolean(variant.soldout) })));
     clearImageDraft();
@@ -4043,6 +4051,10 @@ function AdminPage({
       return;
     }
     const usableDraftVariants = draftVariants.filter((variant) => variant.volume.trim() && (!isOtherProduct || !variant.isDecant));
+    if (!isOtherProduct && draft.nicheDecants && !usableDraftVariants.some((variant) => variant.isDecant)) {
+      setProductSaveError(lang === "pt" ? "Adicione um tamanho de decant para incluir este perfume em Nicho (Decants)." : "Add a decant size to include this fragrance in Niche (Decants).");
+      return;
+    }
     const primaryDraftVariant = usableDraftVariants.find((variant) => !variant.isDecant);
     const basePrice = Math.max(0, Number(primaryDraftVariant?.price ?? draft.price));
     const baseVolume = primaryDraftVariant?.volume.trim() || draft.volume.trim();
@@ -4097,6 +4109,7 @@ function AdminPage({
         tag: draft.tag === "new" ? "stock" : draft.tag,
         isNew: draft.isNew,
         bestSeller: draft.bestSeller,
+        nicheDecants: !isOtherProduct && draft.nicheDecants,
         name: { pt: draft.name.trim(), en: draft.name.trim() },
         price: basePrice,
         discount: fallback.discount,
@@ -4576,6 +4589,10 @@ function AdminPage({
                   }} />
                   <span>{lang === "pt" ? option.category : option.en}</span>
                 </label>)}
+                {draft.category !== "Outros produtos" && <label>
+                  <input type="checkbox" checked={draft.nicheDecants} onChange={(event) => setDraft({ ...draft, nicheDecants: event.target.checked })} />
+                  <span>{lang === "pt" ? "Nicho (Decants)" : "Niche (Decants)"}</span>
+                </label>}
               </div>
               {categoryError && <p id="product-category-error" className="admin-image-error" role="alert">{categoryError}</p>}
             </fieldset>
@@ -4777,7 +4794,7 @@ function NewsletterWelcomeDialog({ lang, result, onClose }: { lang: Lang; result
       else {
         setSubscribed(true);
         setMessage(response.emailQueued
-          ? (lang === "pt" ? "Enviámos um email de confirmação para o endereço indicado. Confirme a inscrição para receber novidades e campanhas." : "We sent a confirmation email. Confirm your subscription to receive news and offers.")
+          ? (lang === "pt" ? "Enviámos um email de confirmação para o endereço indicado. Confirme a inscrição para receber o seu código de 5% de desconto." : "We sent a confirmation email. Confirm your subscription to receive your 5% discount code.")
           : "Não foi possível enviar o email de confirmação. Tente novamente dentro de instantes.");
         setLocalConfirmationUrl(response.localConfirmationUrl || "");
       }
@@ -4790,7 +4807,7 @@ function NewsletterWelcomeDialog({ lang, result, onClose }: { lang: Lang; result
       <button className="newsletter-welcome-close" onClick={onClose} aria-label={lang === "pt" ? "Fechar" : "Close"}><X size={18} /></button>
       <span className="eyebrow">MYSTIC ESSENCE · NEWSLETTER</span>
       <h2 id="newsletter-welcome-title">{completed ? (lang === "pt" ? (confirmed || result.includes("confirmada") ? "Inscrição confirmada" : "Só falta confirmar") : (confirmed ? "Subscription confirmed" : "One last step")) : (lang === "pt" ? "Novidades da Mystic Essence" : "Mystic Essence updates")}</h2>
-      <p>{result || message || (lang === "pt" ? "Recebe novidades, lançamentos e campanhas da Mystic Essence por email." : "Get Mystic Essence news, launches and campaigns by email.")}</p>
+      <p>{result || message || (lang === "pt" ? "Confirma a tua inscrição por email e recebe um código de 5% de desconto." : "Confirm your email and receive a code for 5% off.")}</p>
       {!completed ? <form onSubmit={subscribe}>
         <label className="field"><span>Email</span><input type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" placeholder="o-teu@email.pt" required /></label>
         <label className="newsletter-consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>{lang === "pt" ? "Aceito receber novidades e campanhas da Mystic Essence por email. Posso cancelar a qualquer momento." : "I agree to receive Mystic Essence news and offers by email. I can unsubscribe at any time."}</span></label>
@@ -5863,7 +5880,7 @@ function Footer({ t, lang, onLegal, onCookies }: { t: (typeof COPY)[Lang]; lang:
       if (response.status === "active") {
         setNewsletterMessage(lang === "pt" ? "Este email já está inscrito na newsletter." : "This email is already subscribed to the newsletter.");
       } else if (response.emailQueued) {
-        setNewsletterMessage(lang === "pt" ? "Enviámos um email de confirmação. Confirme a inscrição para receber novidades e campanhas." : "We sent a confirmation email. Confirm your subscription to receive news and offers.");
+        setNewsletterMessage(lang === "pt" ? "Enviámos um email de confirmação. Confirme a inscrição para receber o seu código de 5% de desconto." : "We sent a confirmation email. Confirm your subscription to receive your 5% discount code.");
         setNewsletterEmail("");
         setNewsletterConsent(false);
       } else {
@@ -5899,7 +5916,7 @@ function Footer({ t, lang, onLegal, onCookies }: { t: (typeof COPY)[Lang]; lang:
         <section className="footer-newsletter" aria-labelledby="footer-newsletter-title">
           <div className="footer-newsletter-copy">
             <span>{lang === "pt" ? "MYSTIC ESSENCE · NEWSLETTER" : "MYSTIC ESSENCE · NEWSLETTER"}</span>
-            <h3 id="footer-newsletter-title">{lang === "pt" ? "Recebe novidades da Mystic Essence" : "Get Mystic Essence news"}</h3>
+            <h3 id="footer-newsletter-title">{lang === "pt" ? "Recebe novidades e 5% de desconto" : "Get our news and 5% off"}</h3>
             <p>{lang === "pt" ? "Inscreve-te para receber novidades e campanhas. A inscrição só fica ativa depois de confirmares o email." : "Sign up for news and offers. Your subscription becomes active after you confirm your email."}</p>
           </div>
           <form className="footer-newsletter-form" onSubmit={subscribeFromFooter}>
