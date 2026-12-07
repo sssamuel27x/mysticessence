@@ -6896,13 +6896,6 @@ select {
   outline-offset: 2px;
 }
 
-.locked-field input:disabled {
-  border-color: rgba(255, 255, 255, 0.08);
-  background: #171512;
-  color: #746d63;
-  cursor: not-allowed;
-}
-
 .promotion-fields {
   padding: 14px;
   border: 1px solid rgba(214, 171, 75, 0.2);

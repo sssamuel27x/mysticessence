@@ -3792,7 +3792,7 @@ function AdminPage({
   const [catalogHighlight, setCatalogHighlight] = useState<"all" | "best" | "sale">("all");
   const copy = lang === "pt" ? {
     title: "Gestão da loja", store: "Ver loja", logout: "Sair", products: "Produtos", best: "Best sellers", sold: "Esgotados", orders: "Encomendas",
-    add: "Adicionar produto", edit: "Editar produto", name: "Nome", brand: "Marca", descriptionPt: "Descrição do produto (Português)", descriptionEn: "Descrição do produto (Inglês)", descriptionHint: "Descreva o aroma, a sensação e para quem é indicada esta fragrância.", price: "Preço", volume: "Tamanho", category: "Categoria", scentProfile: "Perfil olfativo", status: "Estado", variantStock: "Tamanhos, preços e stock", stockQuantity: "Quantidade", stockUndefined: "Ilimitado", stockHelp: "Adicione os tamanhos vendidos e defina o preço e stock de cada um. Quantidade vazia significa stock ilimitado.", fullSize: "Frasco inteiro", decant: "Decant", variantSoldOut: "Esgotado",
+    add: "Adicionar produto", edit: "Editar produto", name: "Nome", brand: "Marca", descriptionPt: "Descrição do produto (Português)", descriptionEn: "Descrição do produto (Inglês)", descriptionHint: "Descreva o aroma, a sensação e para quem é indicada esta fragrância.", price: "Preço", volume: "Tamanho", category: "Categoria", scentProfile: "Perfil olfativo", status: "Estado", variantStock: "Tamanhos, preços e stock", stockQuantity: "Quantidade", stockUndefined: "Ilimitado", stockHelp: "Indique o preço de cada tamanho antes do desconto. A promoção aplica-se automaticamente aos frascos. Quantidade vazia significa stock ilimitado.", fullSize: "Frasco inteiro", decant: "Decant", variantSoldOut: "Esgotado",
     save: "Guardar produto", cancel: "Cancelar", inventory: "Inventário", actions: "Ações", remove: "Remover", editAction: "Editar", image: "Imagem do produto", imageHint: "Escolher uma imagem JPG, PNG ou WebP (máx. 5 MB)", promotion: "Criar promoção", bestSellerToggle: "Adicionar aos Best sellers", newToggle: "Novidade", discount: "Desconto (%)", newPrice: "Novo preço", promotionEnd: "Termina em", seed: "Enviar catálogo para Firebase", tracking: "Número de seguimento", confirmTracking: "Confirmar envio",
     ordersTitle: "Encomendas recebidas", ordersSub: "Encomendas com pagamento confirmado.", noOrders: "Ainda não existem encomendas.", noOrdersText: "As encomendas pagas vão aparecer aqui.",
     customer: "Cliente", delivery: "Entrega", payment: "Pagamento", items: "Produtos", notes: "Notas do cliente", orderStatus: "Estado da encomenda",
@@ -3802,7 +3802,7 @@ function AdminPage({
     statuses: { received: "Recebida", preparing: "Em preparação", shipped: "Enviada", delivered: "Entregue" },
   } : {
     title: "Store management", store: "View store", logout: "Sign out", products: "Products", best: "Best sellers", sold: "Sold out", orders: "Orders",
-    add: "Add product", edit: "Edit product", name: "Name", brand: "Brand", descriptionPt: "Product description (Portuguese)", descriptionEn: "Product description (English)", descriptionHint: "Describe the scent, feeling and who this fragrance is best suited for.", price: "Price", volume: "Size", category: "Category", scentProfile: "Scent profile", status: "Status", variantStock: "Sizes, prices and stock", stockQuantity: "Quantity", stockUndefined: "Unlimited", stockHelp: "Add each available size and set its price and stock. An empty quantity means unlimited stock.", fullSize: "Full bottle", decant: "Decant", variantSoldOut: "Sold out",
+    add: "Add product", edit: "Edit product", name: "Name", brand: "Brand", descriptionPt: "Product description (Portuguese)", descriptionEn: "Product description (English)", descriptionHint: "Describe the scent, feeling and who this fragrance is best suited for.", price: "Price", volume: "Size", category: "Category", scentProfile: "Scent profile", status: "Status", variantStock: "Sizes, prices and stock", stockQuantity: "Quantity", stockUndefined: "Unlimited", stockHelp: "Enter the price of each size before discounts. Promotions apply automatically to full bottles. An empty quantity means unlimited stock.", fullSize: "Full bottle", decant: "Decant", variantSoldOut: "Sold out",
     save: "Save product", cancel: "Cancel", inventory: "Inventory", actions: "Actions", remove: "Remove", editAction: "Edit", image: "Product image", imageHint: "Choose a JPG, PNG or WebP image (max. 5 MB)", promotion: "Create promotion", bestSellerToggle: "Add to Best sellers", newToggle: "New arrival", discount: "Discount (%)", newPrice: "New price", promotionEnd: "Ends at", seed: "Upload catalogue to Firebase", tracking: "Tracking number", confirmTracking: "Confirm shipment",
     ordersTitle: "Received orders", ordersSub: "Orders with confirmed payment.", noOrders: "There are no orders yet.", noOrdersText: "Paid orders will appear here.",
     customer: "Customer", delivery: "Delivery", payment: "Payment", items: "Products", notes: "Customer notes", orderStatus: "Order status",
@@ -3980,11 +3980,11 @@ function AdminPage({
       ? ([2, 5, 10].find((size) => !usedVolumes.has(`${size}ml`)) ?? 15) + "ml"
       : ([30, 50, 75, 100, 150].find((size) => !usedVolumes.has(`${size}ml`)) ?? 200) + "ml";
     const decantSize = Number.parseInt(defaultVolume, 10) as DecantSize;
-    const suggestedPrice = isDecant ? decantPriceFor(decantPricingRules, Number(draft.price) || 0, decantSize) : Number(draft.price) || 0;
+    const suggestedPrice = isDecant ? decantPriceFor(decantPricingRules, Number(draft.price) || 0, decantSize) : null;
     setDraftVariants((variants) => [...variants, {
       id: crypto.randomUUID(),
       volume: defaultVolume,
-      price: String(suggestedPrice ?? 0),
+      price: suggestedPrice == null ? "" : String(suggestedPrice),
       isDecant,
       stock: "",
       soldout: false,
@@ -4027,10 +4027,12 @@ function AdminPage({
     setProductSaveError("");
     setCategoryError("");
     editBaseline.current = product;
-    const endsAt = productPromotionEnd(product);
     setEditingId(product.id);
-    const individualPromotion = individualPromotionDetails(product);
-    setDraft({ name: product.name[lang], brand: product.brand, descriptionPt: product.desc?.pt ?? "", descriptionEn: product.desc?.en ?? "", price: String(product.price), volume: product.volume, category: product.category, audiences: getProductAudiences(product), scentProfile: product.scentProfile, tag: product.tag === "new" ? "stock" : product.tag, isNew: product.isNew ?? product.tag === "new", bestSeller: Boolean(product.bestSeller), nicheDecants: Boolean(product.nicheDecants), promotion: Boolean(individualPromotion), discount: individualPromotion ? String(individualPromotion.discount) : "", endsAt: toDateTimeInput(individualPromotion?.endsAt || endsAt) });
+    const savedPromotion = individualPromotionDetails(product);
+    const individualPromotion = savedPromotion?.endsAt && Date.parse(savedPromotion.endsAt) <= Date.now()
+      ? null
+      : savedPromotion;
+    setDraft({ name: product.name[lang], brand: product.brand, descriptionPt: product.desc?.pt ?? "", descriptionEn: product.desc?.en ?? "", price: String(product.price), volume: product.volume, category: product.category, audiences: getProductAudiences(product), scentProfile: product.scentProfile, tag: product.tag === "new" ? "stock" : product.tag, isNew: product.isNew ?? product.tag === "new", bestSeller: Boolean(product.bestSeller), nicheDecants: Boolean(product.nicheDecants), promotion: Boolean(individualPromotion), discount: individualPromotion ? String(individualPromotion.discount) : "", endsAt: toDateTimeInput(individualPromotion?.endsAt) });
     const editableVariants = product.variants.length ? product.variants : [{ volume: product.volume, price: product.price, soldout: product.tag === "soldout" }];
     setDraftVariants(editableVariants.map((variant) => ({ id: crypto.randomUUID(), volume: variant.volume, price: String(variant.price), isDecant: Boolean(variant.isDecant), stock: typeof variant.stock === "number" ? String(variant.stock) : "", soldout: Boolean(variant.soldout) })));
     clearImageDraft();
@@ -4558,7 +4560,7 @@ function AdminPage({
           <label className="field admin-description-field"><span>{copy.descriptionPt}</span><textarea rows={4} maxLength={1200} value={draft.descriptionPt} onChange={(event) => setDraft({ ...draft, descriptionPt: event.target.value })} placeholder={copy.descriptionHint} /></label>
           <label className="field admin-description-field"><span>{copy.descriptionEn}</span><textarea rows={4} maxLength={1200} value={draft.descriptionEn} onChange={(event) => setDraft({ ...draft, descriptionEn: event.target.value })} placeholder={copy.descriptionHint} /></label>
           <div className="admin-field-row">
-            <label className={`field ${draft.promotion ? "locked-field" : ""}`}><span>{copy.price}</span><input type="number" min="0" step="0.01" value={draft.price} onChange={(event) => { setDraft({ ...draft, price: event.target.value }); updatePrimaryVariant({ price: event.target.value }); }} disabled={draft.promotion} required /></label>
+            <label className="field"><span>{copy.price}</span><input type="number" inputMode="decimal" min="0.01" step="0.01" value={draft.price} onChange={(event) => { setDraft({ ...draft, price: event.target.value }); updatePrimaryVariant({ price: event.target.value }); }} required /></label>
             <label className="field"><span>{copy.volume}</span><input value={draft.volume} onChange={(event) => { setDraft({ ...draft, volume: event.target.value }); updatePrimaryVariant({ volume: event.target.value }); }} required /></label>
           </div>
           <label className="promotion-toggle">
@@ -4606,7 +4608,7 @@ function AdminPage({
                 <div className="admin-variant-stock-row" key={variant.id}>
                   <label className="admin-variant-field"><span>{lang === "pt" ? "Tamanho" : "Size"}</span><input value={variant.volume} onChange={(event) => updateDraftVariant(variant.id, { volume: event.target.value })} placeholder={variant.isDecant ? "5ml" : "100ml"} required /></label>
                   <label className="admin-variant-field"><span>{lang === "pt" ? "Tipo" : "Type"}</span><select value={variant.isDecant ? "decant" : "full"} onChange={(event) => updateDraftVariant(variant.id, { isDecant: event.target.value === "decant" })} disabled={draft.category === "Outros produtos"}><option value="full">{draft.category === "Outros produtos" ? (lang === "pt" ? "Produto" : "Product") : copy.fullSize}</option><option value="decant">{copy.decant}</option></select></label>
-                  <label className={`admin-variant-field ${draft.promotion && !variant.isDecant ? "locked-field" : ""}`}><span>{copy.price}</span><input type="number" min="0" step="0.01" value={variant.price} onChange={(event) => updateDraftVariant(variant.id, { price: event.target.value })} disabled={draft.promotion && !variant.isDecant} required /></label>
+                  <label className="admin-variant-field"><span>{copy.price}</span><input type="number" inputMode="decimal" min="0.01" step="0.01" value={variant.price} onChange={(event) => updateDraftVariant(variant.id, { price: event.target.value })} required /></label>
                   <label className="admin-stock-quantity"><span>{copy.stockQuantity}</span><input type="number" min="0" step="1" value={variant.stock} placeholder={copy.stockUndefined} onChange={(event) => updateDraftVariant(variant.id, { stock: event.target.value, soldout: event.target.value === "0" ? true : variant.soldout })} /></label>
                   <label className="admin-stock-soldout">
                     <input className="variant-soldout-input" type="checkbox" checked={variant.soldout} onChange={(event) => updateDraftVariant(variant.id, { soldout: event.target.checked })} />
